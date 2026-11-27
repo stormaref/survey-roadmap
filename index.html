@@ -61,7 +61,8 @@ button:hover{background:var(--wash)}
 .head .q{font-size:11.5px;color:var(--ink2);line-height:1.35;margin-top:4px}
 .head .pg{font-size:11.5px;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
 .head.axishead{display:flex;align-items:center;font-size:11px;color:var(--muted);padding:0 12px}
-.scroller{overflow-x:auto;position:relative}
+.scroller{overflow-x:auto;position:relative;cursor:grab;user-select:none}
+.scroller.dragging,.scroller.dragging *{cursor:grabbing}
 .map{position:relative}
 svg.edges{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
 svg.edges path{fill:none;stroke:var(--edge);stroke-width:1.5;opacity:.55;transition:opacity .15s}
@@ -296,7 +297,38 @@ function applyView(){
 document.getElementById("q").addEventListener("input",applyView);
 document.getElementById("xc").addEventListener("change",applyView);
 document.getElementById("xu").addEventListener("change",applyView);
-document.getElementById("scroller").addEventListener("click",ev=>{ if(ev.target===map||ev.target.classList.contains("lanebg")) clearSel(); });
+const scroller=document.getElementById("scroller");
+let pan=null, suppressClick=false;
+scroller.addEventListener("pointerdown",ev=>{
+  suppressClick=false;
+  if(ev.pointerType==="touch" || !ev.isPrimary || ev.button!==0 || ev.target.closest("input")) return;
+  pan={id:ev.pointerId, x:ev.clientX, left:scroller.scrollLeft, dragging:false};
+});
+window.addEventListener("pointermove",ev=>{
+  if(!pan || pan.id!==ev.pointerId) return;
+  const distance=ev.clientX-pan.x;
+  if(!pan.dragging){
+    if(Math.abs(distance)<5) return;
+    pan.dragging=true;
+    scroller.setPointerCapture(ev.pointerId);
+    scroller.classList.add("dragging");
+    hideTip();
+  }
+  scroller.scrollLeft=pan.left-distance;
+});
+function endPan(ev){
+  if(!pan || pan.id!==ev.pointerId) return;
+  suppressClick=pan.dragging && ev.type==="pointerup";
+  pan=null;
+  scroller.classList.remove("dragging");
+}
+window.addEventListener("pointerup",endPan);
+window.addEventListener("pointercancel",endPan);
+scroller.addEventListener("lostpointercapture",endPan);
+scroller.addEventListener("click",ev=>{
+  if(suppressClick && ev.detail){ev.preventDefault(); ev.stopPropagation(); suppressClick=false;}
+},true);
+scroller.addEventListener("click",ev=>{ if(ev.target===map||ev.target.classList.contains("lanebg")) clearSel(); });
 document.getElementById("px").onclick=clearSel;
 document.addEventListener("keydown",ev=>{ if(ev.key==="Escape"){ clearSel(); document.getElementById("pop").classList.remove("open"); } });
 // ---- panel
